@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PowerBuild 3D — Workshop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101722;color:#eef3fb;font-family:Inter,Arial,sans-serif;overflow:hidden}header{height:64px;background:#171b24;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid #303744;position:relative;z-index:3}.brand{display:flex;align-items:center;gap:12px}.brand-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:#203b40;color:#ffad3c;font-size:24px}h1{font-size:21px;letter-spacing:1.2px;color:#e7bd72;margin:0}#tools{display:flex;gap:6px;flex-wrap:wrap}button{background:linear-gradient(#263244,#1c2737);color:#f5f7fb;border:1px solid #3c4a5e;padding:9px 12px;border-radius:9px;cursor:pointer;font-weight:700;transition:.15s}button:hover{border-color:#ffad3c;filter:brightness(1.15)}button.active{background:linear-gradient(#ffb34e,#f28a22);border-color:#ffd18d;color:#251a0e;box-shadow:0 0 12px #ff9d3340}main{display:flex;height:calc(100vh - 64px);padding:8px;gap:8px;background:#0c1119}aside{width:290px;flex-shrink:0;background:linear-gradient(180deg,#182230,#111a27);padding:14px;border:1px solid #344052;border-radius:13px;overflow:auto;z-index:1}aside h2{font-size:15px;color:#ffb34e;margin:6px 0 12px}.part-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.part{min-height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;margin:0;text-align:center;padding:9px;background:#202c3c;border:1px solid #3a485a}.part .emoji{font-size:25px}.part span:last-child{font-size:12px}#scene{flex:1;position:relative;min-width:0;overflow:hidden;border:1px solid #303d50;border-radius:12px}#scene canvas{display:block}#help{position:absolute;bottom:14px;left:14px;max-width:min(470px,calc(100% - 28px));background:#111b2bdd;border:1px solid #53647a;padding:11px 14px;border-radius:10px;font-size:12px;line-height:1.5;color:#e0e9f5;pointer-events:none;backdrop-filter:blur(8px)}#status{font-size:12px;color:#b4c3d5;line-height:1.5;min-height:34px;margin:10px 0}#buildTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}#buildTools button{padding:8px 5px;font-size:11px}#buildTools .wide{grid-column:1/-1}.toggle-row{display:flex;align-items:center;gap:7px;font-size:12px;color:#c7dbef;margin:8px 0}.toggle-row input{accent-color:#ffae3e}#colour{width:100%;height:38px;border:1px solid #49617f;border-radius:7px;background:#23354a;padding:3px}hr{border:0;border-top:1px solid #34465d;margin:14px 0}.section-note{font-size:11px;color:#9aacc1;line-height:1.5}.mode-label{font-size:10px;letter-spacing:1.5px;color:#ffbd65;margin:12px 0 4px}.tool-switch{display:flex;gap:6px}.tool-switch button{flex:1}.paint-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}.paint-swatch{width:22px;height:22px;padding:0;border-radius:6px;border:2px solid #718096}.paint-swatch.active{outline:2px solid #ffb34e;outline-offset:2px}#stats{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:center;padding:10px 16px;background:#111b2de8;border:1px solid #4a596e;border-radius:12px;font-size:12px;color:#cbd7e6;pointer-events:none;white-space:nowrap}#stats b{color:#fff}@media(max-width:850px){header{height:auto;min-height:64px;align-items:flex-start;gap:8px;padding:10px;flex-direction:column}main{height:calc(100vh - 105px)}aside{width:220px;padding:9px}#stats{left:auto;right:10px;transform:none;gap:8px;font-size:10px}}
+#scene canvas{width:100%;height:100%}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header><div class="brand"><span class="brand-mark">⚡</span><h1>POWERBUILD 3D</h1></div><div id="tools"><button id="buildBtn" class="active" onclick="setMode('build')">Build Mode</button><button id="driveBtn" onclick="setMode('drive')">Drive Mode</button><button onclick="rotateSelected()">Rotate</button><button onclick="deleteSelected()">Delete</button><button onclick="saveBuild()">Save</button><button onclick="loadBuild()">Load</button><button onclick="exportBuild()">Export</button></div></header>
+<main><aside><h2>PART LIBRARY</h2><input id="partSearch" placeholder="Search all parts..." style="width:100%;padding:11px;background:#101722;color:#fff;border:1px solid #3c4a5e;border-radius:8px;margin-bottom:10px"><div id="parts" class="part-grid"></div><hr><h2>BUILD TOOLS</h2><div class="tool-switch"><button id="placeTool" class="active" onclick="setTool('place')">＋ Place</button><button id="selectTool" onclick="setTool('select')">↖ Select</button></div><p id="status">Choose a part, then click the floor or an existing part to attach it.</p>
+<hr><h2>PAINT</h2><input type="color" id="colour" value="#ff9a2e"><div class="paint-row" id="paintRow"></div><hr><h2>MOVE / EDIT</h2><div id="buildTools">
+<button onclick="rotateSelected()">↻ Rotate (R)</button><button onclick="deleteSelected()">Delete (Del)</button>
+<button onclick="moveSelected(-1,0,0)">← Left</button><button onclick="moveSelected(1,0,0)">Right →</button>
+<button onclick="moveSelected(0,0,-1)">↑ Forward</button><button onclick="moveSelected(0,0,1)">↓ Back</button>
+<button onclick="moveSelected(0,0.5,0)">＋ Raise</button><button onclick="moveSelected(0,-0.5,0)">－ Lower</button>
+<button onclick="undoBuild()">↶ Undo</button><button onclick="redoBuild()">↷ Redo</button>
+<button class="wide" onclick="resetCamera()">◎ Reset camera</button></div>
+<label class="toggle-row"><input type="checkbox" id="snapToggle" checked> Snap to grid</label>
+<button onclick="clearBuild()" style="width:100%">Clear build</button><p class="mode-label">WORKSHOP CONTROLS</p><p class="section-note">BUILD: hover to preview, click the floor or another part to attach it. Use Select to edit existing parts. Drag to orbit; scroll to zoom. Click Reset camera if you get lost. Use R to rotate, arrows to move, Page Up/Down to raise/lower, Ctrl+Z/Y to undo/redo.<br><br>DRIVE: W/S accelerate or reverse, A/D steer, Space brake. Press E to exit or re-enter the driver seat; B returns to building.</p></aside><div id="scene"><div id="help">BUILD MODE — Choose a part, then click the floor or another part to attach it. Use Place / Select to switch tools.</div><div id="stats">Parts <b id="partCount">0</b> <span>Workshop Build</span></div></div></main>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+// ===== PHASE 0 INSTRUMENTATION (start) =====
+// Phase 0 instrumentation (measurement only; no gameplay changes).
+// Frame timings: recorded in phase0RecordFrame(), called at the start of each
+//   main animate() frame. dt is the interval since the previous frame.
+//   Samples are stored per mode (build/drive). Warm-up frames are excluded
+//   after reset via phase0.warmupFrames (set with window.__powerbuildPhase0.setWarmupFrames).
+//   Storage is bounded to phase0.maxSamples (default 600) per mode.
+// Renderer stats: phase0CaptureRendererInfo() is called at the end of each
+//   animate() frame (after renderer.render). It stores the delta of
+//   renderer.info.render (draw calls) and renderer.info.renderTriangles
+//   (triangle count) since the previous capture, in phase0.lastFrameRender.
+// Physics: driveUpdate() wraps each fixed physics step (control updates,
+//   world.step(), stabilization) with performance.now(); step count and
+//   total step time are accumulated in phase0.physics.
+const phase0 = {
+  frameDurations: { build: [], drive: [] },
+  lastFrameTime: null,
+  prevRenderer: null,
+  partCount: 0,
+  physics: { steps: 0, stepTimeTotal: 0 },
+  warmupFrames: 0,
+  maxSamples: 600,
+  lastFrameRender: null
+};
+
+window.__powerbuildPhase0 = {
+  reset: function () {
+    phase0.frameDurations.build = [];
+    phase0.frameDurations.drive = [];
+    phase0.lastFrameTime = null;
+    phase0.prevRenderer = null;
+    phase0.partCount = 0;
+    phase0.physics = { steps: 0, stepTimeTotal: 0 };
+    phase0.warmupFrames = 0;
+    phase0.lastFrameRender = null;
+  },
+  setWarmupFrames: function (n) { phase0.warmupFrames = n; },
+  getReport: function () {
+    const modes = ['build', 'drive'];
+    const stats = {};
+    for (const mode of modes) {
+      const d = phase0.frameDurations[mode];
+      const n = d.length;
+      if (!n) { stats[mode] = { count: 0, avg: 0, p95: 0, max: 0, min: 0, fps: 0 }; continue; }
+      const sorted = d.slice().sort(function (a, b) { return a - b; });
+      const p95Index = Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1);
+      const p95 = sorted[p95Index];
+      const avg = d.reduce(function (a, b) { return a + b; }, 0) / n;
+      stats[mode] = { count: n, avg: avg, p95: p95, max: sorted[sorted.length - 1], min: sorted[0], fps: 1000 / avg };
+    }
+    const physics = phase0.physics;
+    return {
+      frames: stats,
+      partCount: phase0.partCount,
+      renderer: phase0.lastFrameRender ? { renderCalls: phase0.lastFrameRender.renderCalls, renderTriangles: phase0.lastFrameRender.renderTriangles } : null,
+      physics: { steps: physics.steps, stepTimeTotal: physics.stepTimeTotal, avgStepTime: physics.steps > 0 ? physics.stepTimeTotal / physics.steps : 0 }
+    };
+  }
+};
+
+function phase0RecordFrame() {
+  const mode = gameMode === 'drive' ? 'drive' : 'build';
+  const t = performance.now();
+  if (phase0.lastFrameTime !== null) {
+    const dt = t - phase0.lastFrameTime;
+    const arr = phase0.frameDurations[mode];
+    if (arr.length >= phase0.warmupFrames) {
+      arr.push(dt);
+      if (arr.length > phase0.maxSamples) arr.shift();
+    }
+  }
+  phase0.lastFrameTime = t;
+  phase0.partCount = objects.length;
+}
+
+function phase0CaptureRendererInfo() {
+  const info = renderer.info;
+  if (phase0.prevRenderer) {
+    phase0.lastFrameRender = {
+      renderCalls: info.render - phase0.prevRenderer.render,
+      renderTriangles: info.renderTriangles - phase0.prevRenderer.renderTriangles
+    };
+  }
+  phase0.prevRenderer = { render: info.render, renderTriangles: info.renderTriangles };
+}
+// ===== PHASE 0 INSTRUMENTATION (end) =====
+
+const RAPIER_URL='https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs';
+let RAPIER=null,rapierLoadError=null;
+const rapierReady=import(RAPIER_URL).then(async module=>{RAPIER=module.default||module;await RAPIER.init();return RAPIER;}).catch(error=>{rapierLoadError=error;console.error('Rapier physics could not be initialized.',error);return null;});
+
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x111c2b);scene.fog=new THREE.Fog(0x111c2b,45,115);
+const camera=new THREE.PerspectiveCamera(55,1,.1,250);camera.position.set(10,9,13);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.getElementById('scene').appendChild(renderer.domElement);
+renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+let sceneVisualDirty=true,lastShadowUpdate=0;
+function markSceneVisualDirty(){sceneVisualDirty=true;}
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.06;controls.target.set(0,1,0);controls.maxPolarAngle=Math.PI-.02;controls.minDistance=4;controls.maxDistance=35;
+scene.add(new THREE.HemisphereLight(0xb9e4ff,0x263247,2.0));
+const sun=new THREE.DirectionalLight(0xffedcf,3.1);sun.position.set(-9,18,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;sun.shadow.bias=-.00025;scene.add(sun);
+const fill=new THREE.DirectionalLight(0x55bfff,1.15);fill.position.set(12,8,-12);scene.add(fill);
+const mat=(color,roughness=.7,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+function box(parent,x,y,z,sx,sy,sz,material,cast=true){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m;}
+// Workshop floor and architectural shell
+const floor=box(scene,0,-.18,0,100,.35,100,mat(0x26384b),false);floor.receiveShadow=true;
+const grid=new THREE.GridHelper(100,100,0x3d9cbd,0x354b63);grid.position.y=.005;scene.add(grid);
+const wallMat=mat(0x1b2a3d,.9),trimMat=mat(0x3c5873,.65,.25),darkMat=mat(0x111c2a,.8),glowMat=new THREE.MeshStandardMaterial({color:0x58dfff,emissive:0x168dbd,emissiveIntensity:2});
+// Rear wall, side walls, structural beams
+box(scene,0,5,-24,52,10,1,wallMat);box(scene,-25,5,0,1,10,48,wallMat);box(scene,25,5,0,1,10,48,wallMat);
+for(let x=-24;x<=24;x+=8){box(scene,x,5,-23.35,.35,10,.35,trimMat);box(scene,x,9.85,-23.35,8,.3,.55,trimMat);}
+for(let z=-20;z<=20;z+=10){box(scene,-24.3,5,z,.4,10,.4,trimMat);box(scene,24.3,5,z,.4,10,.4,trimMat);}
+// Large illuminated workshop sign
+box(scene,0,7.3,-23.35,12,2.4,.28,darkMat);box(scene,0,8.45,-23.15,10,.07,.08,glowMat,false);
+// Overhead lights
+for(let x of [-15,-5,5,15]){const lamp=box(scene,x,9,-5,4,.12,.65,mat(0xb8eaff,.25,.1),false);const l=new THREE.PointLight(0x8bdcff,38,15,2);l.position.set(x,8.7,-5);scene.add(l);}
+// Workshop benches, cabinets, tool displays
+for(let x of [-17,17]){box(scene,x,.75,-14,5,1.5,2.2,mat(0x344b60));box(scene,x,.18,-14,5,.25,2.3,trimMat);for(let dx of [-1.7,1.7])box(scene,x+dx,.35,-14,.18,.7,1.8,darkMat);box(scene,x,2.1,-15.05,4.7,1.1,.16,mat(0x243b52));for(let i=0;i<4;i++)box(scene,x-1.5+i,2.1,-14.92,.05,.85,.05,trimMat,false);}
+for(let z of [-19,-9,1,11,21]){box(scene,-24.25,3,z,.15,1.4,3,glowMat,false);box(scene,24.25,3,z,.15,1.4,3,glowMat,false);}
+// Floor bay markings
+const lineMat=new THREE.MeshBasicMaterial({color:0x4d7897});for(let x of [-8,8]){const line=new THREE.Mesh(new THREE.BoxGeometry(.06,.015,28),lineMat);line.position.set(x,.012,0);scene.add(line);}for(let z of [-14,14]){const line=new THREE.Mesh(new THREE.BoxGeometry(16,.015,.06),lineMat);line.position.set(0,.012,z);scene.add(line);}
+
+const parts={
+ Block:{emoji:'🧱',height:.6,size:[1,.6,1],make:()=>new THREE.BoxGeometry(1,.6,1)},
+ Wheel:{emoji:'⚫',height:.8,size:[.34,.86,.86],make:()=>{const g=new THREE.CylinderGeometry(.43,.43,.34,32);g.rotateZ(Math.PI/2);return g;}},
+ Engine:{emoji:'⚙️',height:.65,size:[.8,.8,.65],make:()=>{const g=new THREE.CylinderGeometry(.4,.4,.65,16);g.rotateX(Math.PI/2);return g;}},
+ Seat:{emoji:'💺',height:.9,size:[.8,.9,.65],make:()=>{const s=new THREE.Shape();s.moveTo(-.4,0);s.lineTo(.4,0);s.lineTo(.4,.3);s.lineTo(.27,.3);s.lineTo(.27,.9);s.lineTo(-.27,.9);s.lineTo(-.27,.3);s.lineTo(-.4,.3);s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth:.65,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.035,bevelThickness:.035});g.translate(0,-.45,-.325);return g;}},
+ Wing:{emoji:'🪽',height:.15,size:[2,.15,.65],make:()=>new THREE.BoxGeometry(2,.15,.65)},
+ Glass:{emoji:'🪟',height:.65,size:[1,.65,.09],make:()=>new THREE.BoxGeometry(1,.65,.09)},
+ Nose:{emoji:'🔻',height:.35,size:[1.24,.7,1.24],make:()=>new THREE.ConeGeometry(.62,.7,4)},
+ Plate:{emoji:'▰',height:.12,size:[1.5,.12,1],make:()=>new THREE.BoxGeometry(1.5,.12,1)},
+};
+const sharedGeometries=new Map(),sharedMaterials=new Map();
+function getSharedGeometry(type){let geometry=sharedGeometries.get(type);if(!geometry){geometry=parts[type].make();sharedGeometries.set(type,geometry);}return geometry;}
+function makePartMaterial(type,colour,emissive=0){const key=type+'|'+colour+'|'+emissive.toString(16);let material=sharedMaterials.get(key);if(!material){if(sharedMaterials.size>=512)sharedMaterials.clear();material=new THREE.MeshStandardMaterial({color:colour,emissive,roughness:type==='Wheel'?.88:.42,metalness:type==='Engine'?.72:type==='Plate'?.45:.12,transparent:type==='Glass',opacity:type==='Glass'?.42:1,side:THREE.DoubleSide});sharedMaterials.set(key,material);}return material;}
+let gameMode='build',selectedType='Block',selected=null,objects=[],toolMode='place',physicsRuntime=null,physicsAccumulator=0,driverSeated=false,driveSeat=null,driveVehicle=null,steeringInput=0,modeRequest=0;const keys={};let undoStack=[],redoStack=[],restoring=false,partIdCounter=1,saveDocumentFields={};const connectionGraph=new Map(),savedPartFields=new Map(),snapSize=1;
+const partsPanel=document.getElementById('parts');function renderParts(filter=''){partsPanel.innerHTML='';for(const [name,def] of Object.entries(parts)){if(!name.toLowerCase().includes(filter.toLowerCase()))continue;const b=document.createElement('button');b.className='part'+(name===selectedType?' active':'');b.innerHTML=`<span class="emoji">${def.emoji}</span><span>${name}</span>`;b.onclick=()=>{selectedType=name;toolMode='place';document.getElementById('placeTool').classList.add('active');document.getElementById('selectTool').classList.remove('active');renderParts(document.getElementById('partSearch').value);status('Selected '+name+'. Click the floor or a surface to attach it.');refreshGhost();};partsPanel.appendChild(b);}}renderParts();document.getElementById('partSearch').addEventListener('input',e=>renderParts(e.target.value));window.setTool=mode=>{toolMode=mode;document.getElementById('placeTool').classList.toggle('active',mode==='place');document.getElementById('selectTool').classList.toggle('active',mode==='select');status(mode==='place'?'PLACE TOOL — click the floor or any existing part to attach the selected component.':'SELECT TOOL — click an existing component to select and move it.');refreshGhost();};
+function status(t){document.getElementById('status').textContent=t;}const palette=['#f5f5f0','#b9c2cc','#596574','#202832','#e84141','#ff8b24','#ffd43b','#91d64c','#28a86b','#20c6c8','#35a8ef','#315bd8','#8054d8','#ec70b4'];const paintRow=document.getElementById('paintRow');palette.forEach(c=>{const b=document.createElement('button');b.className='paint-swatch';b.style.background=c;b.title=c;b.onclick=()=>{document.getElementById('colour').value=c;if(selected)applyPartColour(selected,c);};paintRow.appendChild(b);});
+function createPartId(){let id;do{id='part-'+Date.now().toString(36)+'-'+(partIdCounter++).toString(36);}while(connectionGraph.has(id));return id;}
+function makePart(type,colour,position=null,rotation=0,id=null,quaternion=null){const partId=id||createPartId();if(connectionGraph.has(partId))throw new Error('Duplicate part ID');const material=makePartMaterial(type,colour);const mesh=new THREE.Mesh(getSharedGeometry(type),material);mesh.position.copy(position||new THREE.Vector3(0,parts[type].height/2,0));mesh.rotation.y=rotation;if(quaternion)mesh.quaternion.fromArray(quaternion).normalize();mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.type=type;mesh.userData.colour=colour;mesh.userData.id=partId;mesh.userData.buildRotation=rotation;scene.add(mesh);objects.push(mesh);connectionGraph.set(partId,new Set());markSceneVisualDirty();return mesh;}
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+const ghost=new THREE.Mesh(parts.Block.make(),new THREE.MeshBasicMaterial({color:0xffb34e,transparent:true,opacity:.38,wireframe:true,depthWrite:false}));ghost.visible=false;scene.add(ghost);
+function snap(v){return document.getElementById('snapToggle').checked?Math.round(v/snapSize)*snapSize:v;}
+function getRay(e){const r=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-r.left)/r.width*2-1;pointer.y=-(e.clientY-r.top)/r.height*2+1;camera.updateMatrixWorld();scene.updateMatrixWorld(true);raycaster.setFromCamera(pointer,camera);return raycaster;}
+function partGeometry(type){const g=parts[type].make();g.computeBoundingBox();return g;}
+const localPartBounds=new Map(),collisionEpsilon=1e-4;
+function getPartBounds(type){let bounds=localPartBounds.get(type);if(bounds)return bounds;const geometry=parts[type].make();geometry.computeBoundingBox();if(!geometry.boundingBox){geometry.dispose();throw new Error('Part geometry has no bounds: '+type);}bounds=geometry.boundingBox.clone();geometry.dispose();localPartBounds.set(type,bounds);return bounds;}
+function partQuaternion(rotation){return rotation&&rotation.isQuaternion?rotation.clone().normalize():new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Number.isFinite(rotation)?rotation:0);}
+function partAxes(rotation){const quaternion=partQuaternion(rotation);return[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,1)].map(axis=>axis.applyQuaternion(quaternion));}
+function partProjection(type,rotation,axis){const localAxis=axis.clone().normalize().applyQuaternion(partQuaternion(rotation).invert()),bounds=getPartBounds(type),center=bounds.getCenter(new THREE.Vector3()),half=bounds.getSize(new THREE.Vector3()).multiplyScalar(.5),centerProjection=localAxis.dot(center),radius=Math.abs(localAxis.x)*half.x+Math.abs(localAxis.y)*half.y+Math.abs(localAxis.z)*half.z;return{min:centerProjection-radius,max:centerProjection+radius};}
+function snapSurfaceOffset(hitOffset,hostBounds,partBounds){const minimum=hostBounds.min-partBounds.max+collisionEpsilon,maximum=hostBounds.max-partBounds.min-collisionEpsilon;if(minimum>maximum)return NaN;if(!document.getElementById('snapToggle').checked)return hitOffset;const firstStep=Math.ceil(minimum/snapSize),lastStep=Math.floor(maximum/snapSize);if(firstStep<=lastStep)return THREE.MathUtils.clamp(Math.round(hitOffset/snapSize),firstStep,lastStep)*snapSize;return THREE.MathUtils.clamp(0,minimum,maximum);}
+function snapPartOrigin(value,minimumExtent){return document.getElementById('snapToggle').checked?Math.round((value+minimumExtent)/snapSize)*snapSize-minimumExtent:value;}
+function cardinalNormal(normal){const values=[normal.x,normal.y,normal.z],index=values.reduce((best,value,i)=>Math.abs(value)>Math.abs(values[best])?i:best,0),result=new THREE.Vector3();result.setComponent(index,Math.sign(values[index])||1);return result;}
+function faceTangents(localNormal,rotation){const quaternion=partQuaternion(rotation),worldNormal=localNormal.clone().applyQuaternion(quaternion).normalize();return[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,1)].map(axis=>axis.applyQuaternion(quaternion)).filter(axis=>Math.abs(axis.dot(worldNormal))<.5);}
+function projectionIntervalsOverlap(boundsA,boundsB,centerOffset){return boundsA.max>centerOffset+boundsB.min+collisionEpsilon&&centerOffset+boundsB.max>boundsA.min+collisionEpsilon;}
+function boxesOverlap(typeA,positionA,rotationA,typeB,positionB,rotationB){const delta=positionB.clone().sub(positionA),axesA=partAxes(rotationA),axesB=partAxes(rotationB),axes=axesA.concat(axesB);for(const axisA of axesA)for(const axisB of axesB)axes.push(axisA.clone().cross(axisB));for(const axis of axes){if(axis.lengthSq()<1e-8)continue;axis.normalize();if(!projectionIntervalsOverlap(partProjection(typeA,rotationA,axis),partProjection(typeB,rotationB,axis),delta.dot(axis)))return false;}return true;}
+function boxesShareFace(typeA,positionA,rotationA,typeB,positionB,rotationB){const delta=positionB.clone().sub(positionA),axesA=partAxes(rotationA),axesB=partAxes(rotationB),axes=axesA.concat(axesB);for(const axis of axes){const unit=axis.clone().normalize();if(!axesA.some(candidate=>Math.abs(candidate.dot(unit))>1-1e-5)||!axesB.some(candidate=>Math.abs(candidate.dot(unit))>1-1e-5))continue;const boundsA=partProjection(typeA,rotationA,unit),boundsB=partProjection(typeB,rotationB,unit),offset=delta.dot(unit),gapAB=offset+boundsB.min-boundsA.max,gapBA=boundsA.min-offset-boundsB.max;if(Math.min(Math.abs(gapAB),Math.abs(gapBA))>collisionEpsilon)continue;const tangentAxes=axes.filter(candidate=>Math.abs(candidate.clone().normalize().dot(unit))<1-1e-5);if(tangentAxes.every(tangent=>projectionIntervalsOverlap(partProjection(typeA,rotationA,tangent),partProjection(typeB,rotationB,tangent),delta.dot(tangent))))return true;}return false;}
+function placementFromRay(ray){
+ const rotation=selected?selected.rotation.y:0,orientation=partQuaternion(rotation),hits=ray.intersectObjects(objects,false),up=new THREE.Vector3(0,1,0),partUp=partProjection(selectedType,orientation,up);
+ let position,attached=true,allowBelowGround=false,host=null,normal=up.clone(),contactPoint=new THREE.Vector3();
+ if(hits.length){
+  const hit=hits[0];host=hit.object;if(!hit.face)return null;
+  const localNormal=cardinalNormal(hit.face.normal),hostOrientation=host.quaternion.clone().normalize();
+  normal=localNormal.clone().applyQuaternion(hostOrientation).normalize();
+  const tangents=faceTangents(localNormal,hostOrientation),hostNormal=partProjection(host.userData.type,hostOrientation,normal),partNormal=partProjection(selectedType,orientation,normal);
+  allowBelowGround=normal.y<-.5;
+  position=host.position.clone().addScaledVector(normal,hostNormal.max-partNormal.min);
+  attached=tangents.every(tangent=>{
+   const hostTangent=partProjection(host.userData.type,hostOrientation,tangent),partTangent=partProjection(selectedType,orientation,tangent),hitOffset=hit.point.clone().sub(host.position).dot(tangent),offset=snapSurfaceOffset(hitOffset,hostTangent,partTangent);
+   if(!Number.isFinite(offset))return false;
+   position.addScaledVector(tangent,offset);
+   return projectionIntervalsOverlap(hostTangent,partTangent,offset);
+  });
+  contactPoint=position.clone().addScaledVector(normal,partNormal.min);
+ }else{
+  const point=ray.ray.intersectPlane(ground,new THREE.Vector3());if(!point)return null;
+  const xAxis=new THREE.Vector3(1,0,0),zAxis=new THREE.Vector3(0,0,1),partX=partProjection(selectedType,orientation,xAxis),partZ=partProjection(selectedType,orientation,zAxis);
+  position=new THREE.Vector3(snapPartOrigin(point.x,partX.min),-partUp.min,snapPartOrigin(point.z,partZ.min));
+  contactPoint.copy(position);
+ }
+ let valid=attached&&(allowBelowGround||position.y+partUp.min>=-collisionEpsilon);
+ if(valid)for(const object of objects){if(boxesOverlap(selectedType,position,orientation,object.userData.type,object.position,object.quaternion)){valid=false;break;}}
+ if(valid&&host&&!boxesShareFace(selectedType,position,orientation,host.userData.type,host.position,host.quaternion))valid=false;
+ return{position,rotation,valid,host,normal,contactPoint};
+}
+let latestPointerEvent=null,pointerInside=false;function refreshGhost(){if(pointerInside&&latestPointerEvent)updateGhost(latestPointerEvent);else ghost.visible=false;}
+function updateGhost(e){if(gameMode!=='build'||toolMode!=='place'){ghost.visible=false;return;}const placement=placementFromRay(getRay(e));if(!placement){ghost.visible=false;return;}if(ghost.userData.type!==selectedType){ghost.geometry.dispose();ghost.geometry=partGeometry(selectedType);ghost.userData.type=selectedType;}ghost.position.copy(placement.position);ghost.rotation.y=placement.rotation;ghost.material.color.setHex(placement.valid?0x36d17a:0xe64b4b);ghost.visible=true;}
+const activeVisualEffects=[];
+function createVisualEffect(position,duration){const effect={group:new THREE.Group(),start:performance.now(),duration,geometries:new Set(),materials:new Set()};effect.group.position.copy(position);scene.add(effect.group);return effect;}
+function addEffectObject(effect,object){effect.group.add(object);if(object.geometry)effect.geometries.add(object.geometry);for(const material of(Array.isArray(object.material)?object.material:[object.material]))if(material)effect.materials.add(material);return object;}
+function disposeVisualEffect(effect){scene.remove(effect.group);effect.geometries.forEach(geometry=>geometry.dispose());effect.materials.forEach(material=>material.dispose());}
+function queueVisualEffect(effect){while(activeVisualEffects.length>=16)disposeVisualEffect(activeVisualEffects.shift());activeVisualEffects.push(effect);}
+function fadeOut(progress){const t=THREE.MathUtils.clamp(progress,0,1);return 1-t*t*(3-2*t);}
+function createSurfaceGlow(effect,normal,side){const faceNormal=normal.clone().multiplyScalar(side),mesh=addEffectObject(effect,new THREE.Mesh(new THREE.PlaneGeometry(.3,.3),new THREE.MeshBasicMaterial({color:0x9feaff,transparent:true,opacity:.48,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})));mesh.position.copy(faceNormal).multiplyScalar(.003);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),faceNormal);effect.surfaceMeshes.push(mesh);}
+function createWeldEffect(position,normal){const effect=createVisualEffect(position,.68),sparkCount=14,particleCount=18,sparkVelocities=new Float32Array(sparkCount*3),particleVelocities=new Float32Array(particleCount*3),sparkPositions=new Float32Array(sparkCount*6),particlePositions=new Float32Array(particleCount*3),sparkColors=new Float32Array(sparkCount*6),particleColors=new Float32Array(particleCount*3);function randomVelocity(target,index,minSpeed,maxSpeed,bias){let x=Math.random()*2-1,y=Math.random()*2-1,z=Math.random()*2-1,length=Math.hypot(x,y,z)||1;x=x/length+normal.x*bias;y=y/length+normal.y*bias;z=z/length+normal.z*bias;length=Math.hypot(x,y,z)||1;const speed=minSpeed+Math.random()*(maxSpeed-minSpeed),offset=index*3;target[offset]=x/length*speed;target[offset+1]=y/length*speed;target[offset+2]=z/length*speed;}for(let i=0;i<sparkCount;i++){randomVelocity(sparkVelocities,i,1.8,4.2,.25);const color=new THREE.Color(i%2?0xffd64a:0xff7a19);for(let vertex=0;vertex<2;vertex++)color.toArray(sparkColors,i*6+vertex*3);}for(let i=0;i<particleCount;i++){randomVelocity(particleVelocities,i,.45,1.8,.65);new THREE.Color(i%3?0xffa52d:0xffe98a).toArray(particleColors,i*3);}const sparkGeometry=new THREE.BufferGeometry();sparkGeometry.setAttribute('position',new THREE.BufferAttribute(sparkPositions,3).setUsage(THREE.DynamicDrawUsage));sparkGeometry.setAttribute('color',new THREE.BufferAttribute(sparkColors,3));sparkGeometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),2);const sparkMaterial=new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false});const sparks=addEffectObject(effect,new THREE.LineSegments(sparkGeometry,sparkMaterial));const particleGeometry=new THREE.BufferGeometry();particleGeometry.setAttribute('position',new THREE.BufferAttribute(particlePositions,3).setUsage(THREE.DynamicDrawUsage));particleGeometry.setAttribute('color',new THREE.BufferAttribute(particleColors,3));particleGeometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),2);const particleMaterial=new THREE.PointsMaterial({size:.12,sizeAttenuation:true,vertexColors:true,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false});const particles=addEffectObject(effect,new THREE.Points(particleGeometry,particleMaterial));const flashMaterial=new THREE.MeshBasicMaterial({color:0xe5faff,transparent:true,opacity:.98,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}),flash=addEffectObject(effect,new THREE.Mesh(new THREE.SphereGeometry(.11,8,8),flashMaterial));const ringMaterial=new THREE.MeshBasicMaterial({color:0x72dfff,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}),ring=addEffectObject(effect,new THREE.Mesh(new THREE.TorusGeometry(.09,.012,4,20),ringMaterial));ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);effect.surfaceMeshes=[];createSurfaceGlow(effect,normal,1);createSurfaceGlow(effect,normal,-1);effect.update=age=>{const sparkAge=Math.min(age,.36),sparkProgress=sparkAge/.36,tailLength=.035*(1-sparkProgress*.35);for(let i=0;i<sparkCount;i++){const j=i*3,k=i*6,vx=sparkVelocities[j],vy=sparkVelocities[j+1],vz=sparkVelocities[j+2],x=vx*sparkAge,y=vy*sparkAge-2.2*sparkAge*sparkAge,z=vz*sparkAge;sparkPositions[k]=x;sparkPositions[k+1]=y;sparkPositions[k+2]=z;sparkPositions[k+3]=x-vx*tailLength;sparkPositions[k+4]=y-vy*tailLength;sparkPositions[k+5]=z-vz*tailLength;}sparkGeometry.attributes.position.needsUpdate=true;sparkMaterial.opacity=fadeOut(age/.36);for(let i=0;i<particleCount;i++){const j=i*3,t=age;particlePositions[j]=particleVelocities[j]*t;particlePositions[j+1]=particleVelocities[j+1]*t-1.3*t*t;particlePositions[j+2]=particleVelocities[j+2]*t;}particleGeometry.attributes.position.needsUpdate=true;particleMaterial.opacity=fadeOut(age/.62);flashMaterial.opacity=.98*fadeOut(age/.14);flash.scale.setScalar(.65+Math.min(age/.14,1)*2.2);ringMaterial.opacity=.9*fadeOut(age/.32);ring.scale.setScalar(.55+Math.min(age/.32,1)*2.8);const glowFade=fadeOut(age/.46);for(const mesh of effect.surfaceMeshes){mesh.material.opacity=.48*glowFade;mesh.scale.setScalar(.75+Math.min(age/.46,1)*.45);}};queueVisualEffect(effect);}
+function createInvalidFlash(position,normal){const effect=createVisualEffect(position,.24),flashMaterial=new THREE.MeshBasicMaterial({color:0xff2435,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}),flash=addEffectObject(effect,new THREE.Mesh(new THREE.SphereGeometry(.1,8,8),flashMaterial)),ringMaterial=new THREE.MeshBasicMaterial({color:0xff293a,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}),ring=addEffectObject(effect,new THREE.Mesh(new THREE.TorusGeometry(.085,.012,4,18),ringMaterial));ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);effect.update=age=>{const progress=Math.min(age/.24,1),fade=fadeOut(progress);flashMaterial.opacity=.9*fade;flash.scale.setScalar(.55+progress*2);ringMaterial.opacity=.95*fade;ring.scale.setScalar(.6+progress*2.7);};queueVisualEffect(effect);}
+function updateVisualEffects(now){for(let i=activeVisualEffects.length-1;i>=0;i--){const effect=activeVisualEffects[i],age=(now-effect.start)/1000;if(age>=effect.duration){disposeVisualEffect(effect);activeVisualEffects.splice(i,1);}else effect.update(age);}}
+let floorVisible=true;
+function updateFloorVisibility(){const showFloor=camera.position.y>=0;if(showFloor===floorVisible)return;floor.visible=showFloor;grid.visible=showFloor;floorVisible=showFloor;}
+controls.addEventListener('change',()=>{updateFloorVisibility();refreshGhost();});
+let pointerDown=null,pointerDragged=false;renderer.domElement.addEventListener('pointerdown',e=>{pointerDown={id:e.pointerId,x:e.clientX,y:e.clientY};pointerDragged=false;});renderer.domElement.addEventListener('pointermove',e=>{if(pointerDown&&pointerDown.id===e.pointerId&&Math.hypot(e.clientX-pointerDown.x,e.clientY-pointerDown.y)>5)pointerDragged=true;latestPointerEvent=e;pointerInside=true;updateGhost(e);});renderer.domElement.addEventListener('pointerup',e=>{if(pointerDown&&pointerDown.id===e.pointerId)pointerDown=null;});renderer.domElement.addEventListener('pointercancel',e=>{if(pointerDown&&pointerDown.id===e.pointerId)pointerDown=null;pointerDragged=false;});renderer.domElement.addEventListener('pointerleave',()=>{pointerInside=false;ghost.visible=false;});
+renderer.domElement.addEventListener('click',e=>{if(pointerDragged){pointerDragged=false;return;}if(gameMode!=='build')return;const ray=getRay(e),hits=ray.intersectObjects(objects,false);if(toolMode==='select'){if(hits.length)select(hits[0].object);return;}const placement=placementFromRay(ray);if(!placement)return;if(!placement.valid){createInvalidFlash(placement.contactPoint,placement.normal);status('Cannot place here: collision or unsupported surface.');return;}pushHistory();const m=makePart(selectedType,document.getElementById('colour').value,placement.position,placement.rotation);if(placement.host){connectParts(m,placement.host);createWeldEffect(placement.contactPoint,placement.normal);}select(m);document.getElementById('partCount').textContent=objects.length;});
+function applyPartColour(part,colour){part.userData.colour=colour;part.material=makePartMaterial(part.userData.type,colour);updateSelectionVisuals();markSceneVisualDirty();}
+function updateSelectionVisuals(){const assembly=selected&&objects.includes(selected)?new Set(connectedAssembly(selected)):new Set();for(const part of objects){const emissive=part===selected?0x32a3ce:assembly.has(part)?0x245e7a:0;part.material=makePartMaterial(part.userData.type,part.userData.colour,emissive);}}
+function select(m){if(!m||!objects.includes(m))return;selected=m;updateSelectionVisuals();const count=connectedAssembly(m).length;status(count>1?'Selected '+m.userData.type+' in a '+count+'-part connected assembly. Use the building tools or keyboard shortcuts.':'Selected: '+m.userData.type+'. Use the building tools or keyboard shortcuts.');refreshGhost();}
+function pushHistory(){if(restoring)return;undoStack.push(JSON.stringify(buildData()));if(undoStack.length>60)undoStack.shift();redoStack=[];}
+function linkParts(a,b,requireFaceContact){if(!a||!b||a===b||!objects.includes(a)||!objects.includes(b))return false;const aId=a.userData.id,bId=b.userData.id,aNeighbors=connectionGraph.get(aId),bNeighbors=connectionGraph.get(bId);if(typeof aId!=='string'||!aId||typeof bId!=='string'||!bId||aId===bId||!aNeighbors||!bNeighbors||aNeighbors.has(bId)||bNeighbors.has(aId))return false;if(requireFaceContact&&!boxesShareFace(a.userData.type,a.position,a.quaternion,b.userData.type,b.position,b.quaternion))return false;aNeighbors.add(bId);bNeighbors.add(aId);invalidateAssemblyCache();return true;}
+function connectParts(a,b){return linkParts(a,b,true);}
+function restoreConnection(a,b){return linkParts(a,b,false);}
+const assemblyCache=new Map();
+function invalidateAssemblyCache(){assemblyCache.clear();}
+function connectedAssembly(start){if(!start||!objects.includes(start)||!connectionGraph.has(start.userData.id))return[];const startId=start.userData.id;if(assemblyCache.has(startId))return assemblyCache.get(startId);const partsById=new Map(objects.map(part=>[part.userData.id,part])),pending=[startId],visited=new Set();while(pending.length){const id=pending.pop(),part=partsById.get(id);if(!part||visited.has(id))continue;visited.add(id);for(const neighborId of connectionGraph.get(id)||[])if(partsById.has(neighborId)&&!visited.has(neighborId))pending.push(neighborId);}const assembly=objects.filter(part=>visited.has(part.userData.id));for(const part of assembly)assemblyCache.set(part.userData.id,assembly);return assembly;}
+function disconnectPart(part){if(!part||typeof part.userData.id!=='string')return false;const id=part.userData.id;for(const neighbors of connectionGraph.values())neighbors.delete(id);savedPartFields.delete(id);invalidateAssemblyCache();return connectionGraph.delete(id);}
+function disposePart(mesh){scene.remove(mesh);}
+function removeAllParts(){if(physicsRuntime)stopPhysicsRuntime(true);objects.forEach(disposePart);objects=[];selected=null;connectionGraph.clear();savedPartFields.clear();invalidateAssemblyCache();updateSelectionVisuals();markSceneVisualDirty();}
+function validateBuildData(data){if(!Array.isArray(data))return false;const ids=new Set();for(const p of data){if(!p||typeof p!=='object'||Array.isArray(p)||typeof p.type!=='string'||!Object.prototype.hasOwnProperty.call(parts,p.type)||!Array.isArray(p.position)||p.position.length!==3||!p.position.every(Number.isFinite)||(p.rotation!==undefined&&!Number.isFinite(p.rotation))||(p.quaternion!==undefined&&(!Array.isArray(p.quaternion)||p.quaternion.length!==4||!p.quaternion.every(Number.isFinite)||p.quaternion.every(value=>value===0)))||(p.colour!==undefined&&(typeof p.colour!=='string'||!/^#[0-9a-f]{6}$/i.test(p.colour))))return false;if(p.id!==undefined&&(typeof p.id!=='string'||!p.id.trim()||ids.has(p.id)))return false;if(p.id!==undefined)ids.add(p.id);if(p.connections!==undefined&&(!Array.isArray(p.connections)||p.connections.some(id=>typeof id!=='string'||!id)||new Set(p.connections).size!==p.connections.length))return false;}const byId=new Map(data.filter(p=>p.id!==undefined).map(p=>[p.id,p]));for(const p of data)for(const neighborId of p.connections||[]){const neighbor=byId.get(neighborId);if(!p.id||neighborId===p.id||!neighbor||!(neighbor.connections||[]).includes(p.id))return false;}return true;}
+function returnToBuildIfEmpty(){if(gameMode==='drive'&&!objects.length)window.setMode('build');}
+function replaceBuild(data){if(gameMode==='drive')window.setMode('build');removeAllParts();const partsById=new Map();for(const p of data){const mesh=makePart(p.type,p.colour||'#19bfff',new THREE.Vector3(...p.position),p.rotation||0,p.id,p.quaternion||null);savedPartFields.set(mesh.userData.id,{...p});if(p.id)partsById.set(p.id,mesh);}for(const p of data)if(p.id)for(const neighborId of p.connections||[])if(p.id<neighborId)restoreConnection(partsById.get(p.id),partsById.get(neighborId));returnToBuildIfEmpty();document.getElementById('partCount').textContent=objects.length;}
+function restoreBuild(raw){const selectedId=selected&&objects.includes(selected)?selected.userData.id:null;restoring=true;try{const data=JSON.parse(raw);if(!validateBuildData(data))throw new Error('Invalid build history');replaceBuild(data);}finally{restoring=false;}if(selectedId){const restoredSelected=objects.find(part=>part.userData.id===selectedId);if(restoredSelected)select(restoredSelected);else{selected=null;updateSelectionVisuals();}}document.getElementById('partCount').textContent=objects.length;}
+window.undoBuild=()=>{if(gameMode==='drive'){status('Return to Build Mode before undoing.');return;}if(!undoStack.length){status('Nothing to undo yet.');return;}redoStack.push(JSON.stringify(buildData()));restoreBuild(undoStack.pop());status('Last building action undone.');};
+window.redoBuild=()=>{if(gameMode==='drive'){status('Return to Build Mode before redoing.');return;}if(!redoStack.length){status('Nothing to redo yet.');return;}undoStack.push(JSON.stringify(buildData()));restoreBuild(redoStack.pop());status('Building action restored.');};
+function partWorldBounds(part,position,quaternion){return getPartBounds(part.userData.type).clone().applyMatrix4(new THREE.Matrix4().compose(position,partQuaternion(quaternion),new THREE.Vector3(1,1,1)));}
+function assemblyPivot(assembly){const bounds=new THREE.Box3();for(const part of assembly)bounds.union(partWorldBounds(part,part.position,part.quaternion));return bounds.getCenter(new THREE.Vector3());}
+function assemblyBottom(assembly){const up=new THREE.Vector3(0,1,0);return Math.min.apply(null,assembly.map(part=>part.position.y+partProjection(part.userData.type,part.quaternion,up).min));}
+function validateAssemblyTransform(assembly,proposed,allowBelowGround){const members=new Set(assembly),up=new THREE.Vector3(0,1,0);for(const part of assembly){const next=proposed.get(part);if(!next)return'Invalid transform.';if(!allowBelowGround&&next.position.y+partProjection(part.userData.type,next.quaternion,up).min<-collisionEpsilon)return'The assembly would pass below the workshop floor.';for(const other of objects){if(members.has(other))continue;if(boxesOverlap(part.userData.type,next.position,next.quaternion,other.userData.type,other.position,other.quaternion))return'The assembly would overlap another part.';}}return'';}
+window.rotateSelected=()=>{if(gameMode==='drive'){status('Return to Build Mode before editing parts.');return;}if(!selected)return;const assembly=connectedAssembly(selected);if(!assembly.length)return;const pivot=assemblyPivot(assembly),up=new THREE.Vector3(0,1,0),angle=Math.PI/2,turn=new THREE.Quaternion().setFromAxisAngle(up,angle),proposed=new Map();for(const part of assembly){const position=part.position.clone().sub(pivot).applyQuaternion(turn).add(pivot),quaternion=turn.clone().multiply(part.quaternion).normalize();proposed.set(part,{position,quaternion});}const failure=validateAssemblyTransform(assembly,proposed,assemblyBottom(assembly)<-collisionEpsilon);if(failure){status(failure+' Rotation cancelled.');return;}pushHistory();for(const part of assembly){const next=proposed.get(part);part.position.copy(next.position);part.quaternion.copy(next.quaternion);part.userData.buildRotation=(part.userData.buildRotation??part.rotation.y)+angle;}markSceneVisualDirty();refreshGhost();status(assembly.length>1?'Connected assembly rotated 90°.':'Part rotated 90°.');};
+window.moveSelected=(x,y,z)=>{if(gameMode==='drive'){status('Return to Build Mode before editing parts.');return;}if(!selected){status('Select a part first, then move it.');return;}const assembly=connectedAssembly(selected);if(!assembly.length)return;const target=selected.position.clone();target.x=snap(target.x+x);target.y+=y;target.z=snap(target.z+z);const delta=target.sub(selected.position);if(assemblyBottom(assembly)>=-collisionEpsilon&&assemblyBottom(assembly)+delta.y<0)delta.y=-assemblyBottom(assembly);const proposed=new Map(assembly.map(part=>[part,{position:part.position.clone().add(delta),quaternion:part.quaternion.clone()}])),failure=validateAssemblyTransform(assembly,proposed,assemblyBottom(assembly)<-collisionEpsilon);if(failure){status(failure+' Move cancelled.');return;}if(delta.lengthSq()<1e-10){status('The assembly cannot move farther in that direction.');return;}pushHistory();for(const part of assembly)part.position.copy(proposed.get(part).position);markSceneVisualDirty();refreshGhost();status(assembly.length>1?'Connected assembly moved.':'Part moved.');};
+window.deleteSelected=()=>{if(gameMode==='drive'){status('Return to Build Mode before editing parts.');return;}if(!selected)return;pushHistory();const deleted=selected;disconnectPart(deleted);disposePart(deleted);objects=objects.filter(o=>o!==deleted);selected=null;invalidateAssemblyCache();updateSelectionVisuals();markSceneVisualDirty();returnToBuildIfEmpty();document.getElementById('partCount').textContent=objects.length;status('Part deleted. Remaining connected groups are ready to select.');};
+window.clearBuild=()=>{if(gameMode==='drive')window.setMode('build');if(!objects.length)return;pushHistory();removeAllParts();document.getElementById('partCount').textContent='0';status('Build cleared.');};
+function frameBuild(){if(!objects.length){camera.position.set(10,9,13);controls.target.set(0,1,0);controls.maxDistance=35;controls.update();updateFloorVisibility();refreshGhost();return;}scene.updateMatrixWorld(true);const bounds=new THREE.Box3();objects.forEach(object=>bounds.expandByObject(object));const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3()),fovY=THREE.MathUtils.degToRad(camera.fov),fovX=2*Math.atan(Math.tan(fovY/2)*camera.aspect),radius=size.length()/2,distance=Math.max(controls.minDistance+.1,radius/Math.sin(Math.min(fovX,fovY)/2)*1.2),direction=new THREE.Vector3(1,.55,1).normalize();controls.target.copy(center);camera.position.copy(center).addScaledVector(direction,distance);camera.lookAt(center);controls.maxDistance=Math.max(35,distance*2.5);controls.update();camera.updateMatrixWorld();updateFloorVisibility();refreshGhost();}
+window.resetCamera=()=>{frameBuild();status('Camera reset.');};
+document.getElementById('colour').addEventListener('input',e=>{if(gameMode==='build'&&selected)applyPartColour(selected,e.target.value);});
+const SAVE_VERSION=1;
+function migrateSave(data){
+ let saveDoc;
+ if(Array.isArray(data))saveDoc={version:0,parts:data};
+ else if(data&&typeof data==='object'&&!Array.isArray(data))saveDoc={...data};
+ else return null;
+ if(!Number.isInteger(saveDoc.version)||saveDoc.version<0||saveDoc.version>SAVE_VERSION||!Array.isArray(saveDoc.parts))return null;
+ while(saveDoc.version<SAVE_VERSION){
+  if(saveDoc.version===0){saveDoc={...saveDoc,version:1};continue;}
+  return null;
+ }
+ return saveDoc;
+}
+function buildData(){return objects.map(o=>Object.assign({},savedPartFields.get(o.userData.id)||{},{id:o.userData.id,type:o.userData.type,position:o.position.toArray(),rotation:o.userData.buildRotation??o.rotation.y,quaternion:o.quaternion.toArray(),colour:o.userData.colour,connections:Array.from(connectionGraph.get(o.userData.id)||[]).sort()}));}
+function buildSaveDocument(){return{...saveDocumentFields,version:SAVE_VERSION,parts:buildData()};}
+window.saveBuild=()=>{localStorage.setItem('powerbuild-save',JSON.stringify(buildSaveDocument()));status('Build saved on this computer.');};
+window.loadBuild=()=>{
+ const raw=localStorage.getItem('powerbuild-save');
+ if(!raw){status('No saved build found on this computer.');return;}
+ let loadedSave;
+ try{loadedSave=migrateSave(JSON.parse(raw));}
+ catch(error){console.error('Could not parse the saved build.',error);status('Could not load that save file: invalid JSON.');return;}
+ if(!loadedSave||!validateBuildData(loadedSave.parts)){status('Could not load that save file: invalid or unsupported build data.');return;}
+ if(gameMode==='drive')window.setMode('build');
+ pushHistory();
+ replaceBuild(loadedSave.parts);
+ saveDocumentFields=Object.fromEntries(Object.entries(loadedSave).filter(([key])=>key!=='version'&&key!=='parts'));
+ status('Saved build loaded.');
+};
+window.exportBuild=()=>{const blob=new Blob([JSON.stringify(buildSaveDocument(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='powerbuild.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+function rapierVec(v){return{x:v.x,y:v.y,z:v.z};}
+function rapierRot(q){return{x:q.x,y:q.y,z:q.z,w:q.w};}
+function threePosition(body){const p=body.translation();return new THREE.Vector3(p.x,p.y,p.z);}
+function threeRotation(body){const q=body.rotation();return new THREE.Quaternion(q.x,q.y,q.z,q.w);}
+const physicsPositionTemp=new THREE.Vector3(),physicsRotationTemp=new THREE.Quaternion(),physicsWorldDirectionTemp=new THREE.Vector3(),physicsSteeringTemp=new THREE.Quaternion(),physicsSpinTemp=new THREE.Quaternion(),physicsInverseRotationTemp=new THREE.Quaternion(),physicsLocalVelocityTemp=new THREE.Vector3(),physicsLocalAngularTemp=new THREE.Vector3(),physicsUpTemp=new THREE.Vector3(0,1,0),physicsXTemp=new THREE.Vector3(1,0,0);
+function graphComponents(){const partsById=new Map(objects.map(part=>[part.userData.id,part])),seen=new Set(),groups=[];for(const start of objects){const startId=start.userData.id;if(seen.has(startId))continue;const group=[],pending=[startId];while(pending.length){const id=pending.pop(),part=partsById.get(id);if(!part||seen.has(id))continue;seen.add(id);group.push(part);for(const neighborId of connectionGraph.get(id)||[])if(partsById.has(neighborId)&&!seen.has(neighborId))pending.push(neighborId);}groups.push(group);}return groups;}
+function colliderDensity(type){return type==='Engine'?18:type==='Wheel'?9:type==='Seat'?5:type==='Glass'?2:10;}
+function makeDynamicBody(world,position,rotation,mass=0){const desc=RAPIER.RigidBodyDesc.dynamic().setTranslation(position.x,position.y,position.z).setRotation(rapierRot(rotation)).setCanSleep(false).setCcdEnabled(true).setLinearDamping(.25).setAngularDamping(.85);if(mass)desc.setAdditionalMass(mass);return world.createRigidBody(desc);}
+function addPartCollider(world,body,part,origin,rootRotation,bindings){const geometry=parts[part.userData.type].make(),attribute=geometry.getAttribute('position'),inverseRoot=rootRotation.clone().invert(),localPosition=part.position.clone().sub(origin).applyQuaternion(inverseRoot),localRotation=inverseRoot.clone().multiply(part.quaternion),points=new Float32Array(attribute.count*3),vertex=new THREE.Vector3();for(let i=0;i<attribute.count;i++)vertex.fromBufferAttribute(attribute,i).applyQuaternion(localRotation).add(localPosition).toArray(points,i*3);let desc=RAPIER.ColliderDesc.convexHull(points);geometry.dispose();if(!desc){const size=parts[part.userData.type].size;desc=RAPIER.ColliderDesc.cuboid(size[0]/2,size[1]/2,size[2]/2).setTranslation(localPosition.x,localPosition.y,localPosition.z).setRotation(rapierRot(localRotation));}desc.setFriction(.82).setRestitution(.025).setDensity(colliderDensity(part.userData.type));world.createCollider(desc,body);bindings.set(part,{body,localPosition,localRotation});}
+function addWorkshopColliders(world){world.createCollider(RAPIER.ColliderDesc.cuboid(50,.175,50).setTranslation(0,-.18,0).setFriction(1.05));world.createCollider(RAPIER.ColliderDesc.cuboid(26,5,.5).setTranslation(0,5,-24).setFriction(.7));world.createCollider(RAPIER.ColliderDesc.cuboid(.5,5,24).setTranslation(-25,5,0).setFriction(.7));world.createCollider(RAPIER.ColliderDesc.cuboid(.5,5,24).setTranslation(25,5,0).setFriction(.7));for(const x of[-17,17])world.createCollider(RAPIER.ColliderDesc.cuboid(2.5,.75,1.1).setTranslation(x,.75,-14).setFriction(.75));}
+function addControllerWheel(controller,part,origin,inverseRoot,inverseBase,frontLimit,index,wheels){const restLength=.18,radius=.43,localWheelPosition=part.position.clone().sub(origin).applyQuaternion(inverseRoot),buildRotation=part.userData.buildRotation??part.rotation.y,localRotation=inverseBase.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),buildRotation)),axle=new THREE.Vector3(1,0,0).applyQuaternion(localRotation);controller.addWheel({x:localWheelPosition.x,y:localWheelPosition.y+restLength-.025,z:localWheelPosition.z},{x:0,y:-1,z:0},rapierVec(axle),restLength,radius);controller.setWheelSuspensionStiffness(index,120);controller.setWheelSuspensionCompression(index,5);controller.setWheelSuspensionRelaxation(index,7);controller.setWheelMaxSuspensionTravel(index,.24);controller.setWheelMaxSuspensionForce(index,3500);controller.setWheelFrictionSlip(index,4);controller.setWheelSideFrictionStiffness(index,4);wheels.push({part,index,localRotation,restLength,radius,steer:localWheelPosition.z<=frontLimit});}
+function buildPhysicsRuntime(driver){
+ const world=new RAPIER.World({x:0,y:-9.81,z:0});
+ try{
+  world.integrationParameters.dt=1/60;
+  world.integrationParameters.numSolverIterations=8;
+  world.integrationParameters.maxCcdSubsteps=2;
+  addWorkshopColliders(world);
+  const bindings=new Map(),vehicles=[];
+  let driverVehicle=null;
+  for(const group of graphComponents()){
+   const structural=group.filter(part=>part.userData.type!=='Wheel'),wheels=group.filter(part=>part.userData.type==='Wheel');
+   if(!structural.length){
+    for(const part of wheels){
+     const rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),part.userData.buildRotation??part.rotation.y),body=makeDynamicBody(world,part.position,rotation);
+     world.createCollider(RAPIER.ColliderDesc.cylinder(.17,.43).setRotation({x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2}).setFriction(1.65).setDensity(9),body);
+     bindings.set(part,{body,localPosition:null,localRotation:null});
+    }
+    continue;
+   }
+   const origin=new THREE.Vector3();
+   structural.forEach(part=>origin.add(part.position));
+   origin.multiplyScalar(1/structural.length);
+   const rootRotation=structural[0].quaternion.clone().normalize(),inverseRoot=rootRotation.clone().invert(),baseRotation=structural[0].userData.buildRotation??structural[0].rotation.y,inverseBase=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-baseRotation),chassis=makeDynamicBody(world,origin,rootRotation);
+   structural.forEach(part=>addPartCollider(world,chassis,part,origin,rootRotation,bindings));
+   const engineCount=structural.filter(part=>part.userData.type==='Engine').length,seat=structural.find(part=>part.userData.type==='Seat')||null,wheelRows=wheels.map(part=>({part,local:part.position.clone().sub(origin).applyQuaternion(inverseRoot)})).sort((a,b)=>a.local.z-b.local.z),frontZ=wheelRows.length?wheelRows[0].local.z:0,rearZ=wheelRows.length?wheelRows[wheelRows.length-1].local.z:0,wheelbase=rearZ-frontZ,frontLimit=frontZ+Math.max(.1,wheelbase*.25),controller=world.createVehicleController(chassis),wheelBindings=[];
+   for(const row of wheelRows)addControllerWheel(controller,row.part,origin,inverseRoot,inverseBase,frontLimit,wheelBindings.length,wheelBindings);
+   const vehicle={chassis,origin,parts:group,engines:engineCount,wheels:wheelBindings,controller,seat};
+   vehicles.push(vehicle);
+   if(seat===driver)driverVehicle=vehicle;
+  }
+  if(!driverVehicle)throw new Error('The selected driver seat is not in a connected chassis assembly.');
+  return{world,bindings,vehicles,vehicle:driverVehicle};
+ }catch(error){world.free();throw error;}
+}
+function syncPhysicsMeshes(runtime){if(!runtime)return;for(const[part,binding]of runtime.bindings){const p=binding.body.translation(),q=binding.body.rotation();physicsPositionTemp.set(p.x,p.y,p.z);physicsRotationTemp.set(q.x,q.y,q.z,q.w).normalize();if(binding.localPosition){part.position.copy(binding.localPosition).applyQuaternion(physicsRotationTemp).add(physicsPositionTemp);part.quaternion.copy(physicsRotationTemp).multiply(binding.localRotation);}else{part.position.copy(physicsPositionTemp);part.quaternion.copy(physicsRotationTemp);}}for(const vehicle of runtime.vehicles){const q=vehicle.chassis.rotation();physicsRotationTemp.set(q.x,q.y,q.z,q.w).normalize();for(const wheel of vehicle.wheels){const hardPoint=vehicle.controller.wheelHardPoint(wheel.index),direction=vehicle.controller.wheelDirectionCs(wheel.index);if(!hardPoint||!direction)continue;physicsWorldDirectionTemp.set(direction.x,direction.y,direction.z).applyQuaternion(physicsRotationTemp);const length=vehicle.controller.wheelSuspensionLength(wheel.index)??wheel.restLength;wheel.part.position.set(hardPoint.x,hardPoint.y,hardPoint.z).addScaledVector(physicsWorldDirectionTemp,length);physicsSteeringTemp.setFromAxisAngle(physicsUpTemp,vehicle.controller.wheelSteering(wheel.index)||0);physicsSpinTemp.setFromAxisAngle(physicsXTemp,vehicle.controller.wheelRotation(wheel.index)||0);wheel.part.quaternion.copy(physicsRotationTemp).multiply(physicsSteeringTemp).multiply(wheel.localRotation).multiply(physicsSpinTemp);}}}
+function stopPhysicsRuntime(sync=true){if(!physicsRuntime)return;if(sync)syncPhysicsMeshes(physicsRuntime);physicsRuntime.vehicles.forEach(vehicle=>vehicle.controller.free());physicsRuntime.world.free();physicsRuntime=null;physicsAccumulator=0;driverSeated=false;driveSeat=null;driveVehicle=null;steeringInput=0;for(const key of Object.keys(keys))keys[key]=false;}
+function findDriveSeat(){for(const part of objects){if(part.userData.type!=='Seat')continue;const assembly=connectedAssembly(part),engines=assembly.filter(item=>item.userData.type==='Engine').length,wheels=assembly.filter(item=>item.userData.type==='Wheel').length;if(engines&&wheels>=2)return part;}return null;}
+function updateWheelControls(vehicle,controlled){const forward=controlled&&driverSeated&&keys.w&&!keys.s,reverse=controlled&&driverSeated&&keys.s&&!keys.w,brake=controlled&&driverSeated&&keys.space,steer=controlled&&driverSeated?((keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)):0;if(controlled)steeringInput=THREE.MathUtils.damp(steeringInput,steer,7,1/60);const velocity=vehicle.chassis.linvel(),speed=Math.hypot(velocity.x,velocity.z),throttle=forward?1:reverse?-.72:0,engineForce=vehicle.engines?Math.min(80,36*vehicle.engines/Math.max(1,vehicle.wheels.length)/.43):0,steeringLimit=THREE.MathUtils.clamp(.42-speed*.012,.22,.42);for(const wheel of vehicle.wheels){vehicle.controller.setWheelEngineForce(wheel.index,throttle*engineForce);vehicle.controller.setWheelBrake(wheel.index,brake?70:0);vehicle.controller.setWheelSteering(wheel.index,controlled&&wheel.steer?-steeringInput*steeringLimit:0);}}
+function followDriveCamera(dt){const vehicle=physicsRuntime&&physicsRuntime.vehicle;if(!vehicle)return;syncPhysicsMeshes(physicsRuntime);const target=driveSeat?driveSeat.position.clone():threePosition(vehicle.chassis);target.y+=.55;const rotation=threeRotation(vehicle.chassis),offset=new THREE.Vector3(0,driverSeated?3.7:4.8,driverSeated?7.2:9).applyQuaternion(rotation),desired=target.clone().add(offset);camera.position.lerp(desired,1-Math.pow(.002,dt));camera.lookAt(target);updateFloorVisibility();}
+// Neutral input cancels lateral slip and yaw while leaving forward/reverse coasting intact.
+function stabilizeVehicle(vehicle,dt){const body=vehicle.chassis,q=body.rotation(),rotation=physicsRotationTemp.set(q.x,q.y,q.z,q.w).normalize(),inverseRotation=physicsInverseRotationTemp.copy(rotation).invert(),velocity=body.linvel(),steering=keys.a||keys.d||keys.arrowleft||keys.arrowright;physicsLocalVelocityTemp.set(velocity.x,velocity.y,velocity.z).applyQuaternion(inverseRotation);if(steering)physicsLocalVelocityTemp.x*=Math.exp(-1.2*dt);else physicsLocalVelocityTemp.x=0;physicsLocalVelocityTemp.applyQuaternion(rotation);body.setLinvel(rapierVec(physicsLocalVelocityTemp),true);const angular=body.angvel();physicsLocalAngularTemp.set(angular.x,angular.y,angular.z).applyQuaternion(inverseRotation);if(!steering)physicsLocalAngularTemp.y=0;physicsLocalAngularTemp.applyQuaternion(rotation);body.setAngvel(rapierVec(physicsLocalAngularTemp),true);}
+window.setMode=async mode=>{if(mode==='build'){const returning=gameMode==='drive';modeRequest++;stopPhysicsRuntime(true);gameMode='build';controls.enabled=true;document.getElementById('buildBtn').classList.add('active');document.getElementById('driveBtn').classList.remove('active');if(returning)frameBuild();status('BUILD MODE — Select a part and click the floor to place it.');document.getElementById('help').textContent='BUILD MODE — Choose a part, then click the workshop floor to place it. Drag to orbit. Scroll to zoom.';return;}if(mode!=='drive'||gameMode==='drive')return;const seat=findDriveSeat();if(!seat){status('Connect a Seat, an Engine and at least two Wheels to the same chassis before driving.');return;}const request=++modeRequest;status('Loading Rapier physics and preparing the vehicle…');const engine=await rapierReady;if(request!==modeRequest)return;if(!engine){status('Rapier physics failed to load. Check the browser connection and reload to try again.');return;}try{driveSeat=seat;physicsRuntime=buildPhysicsRuntime(seat);driveVehicle=physicsRuntime.vehicle;driverSeated=true;gameMode='drive';controls.enabled=false;document.getElementById('buildBtn').classList.remove('active');document.getElementById('driveBtn').classList.add('active');document.getElementById('help').textContent='DRIVE MODE — W/S accelerate and reverse • A/D steer • Space brake • E exit/enter seat • B returns to Build Mode.';status('DRIVE MODE — W/S accelerate and reverse, A/D steer, Space brake. Press E to exit/enter the seat; B returns to Build Mode.');followDriveCamera(0);}catch(error){console.error('Could not create the Rapier vehicle simulation.',error);stopPhysicsRuntime(false);status('Could not start this vehicle physics simulation. Check the browser console.');}};
+window.addEventListener('keydown',e=>{const target=e.target;if(target instanceof HTMLElement&&(target.matches('input,textarea,select')||target.isContentEditable))return;const k=e.code==='Space'?'space':e.key.toLowerCase();if(k==='space'&&gameMode==='drive')e.preventDefault();if(k==='b'){setMode('build');return;}if(k==='e'&&gameMode==='drive'){driverSeated=!driverSeated;for(const key of Object.keys(keys))keys[key]=false;status(driverSeated?'Entered the driver seat. W/S drive, A/D steer, Space brakes.':'Exited the driver seat. Press E to drive again or B to return to building.');return;}keys[k]=true;if(gameMode==='build'&&k==='r')rotateSelected();if(gameMode==='build'&&k==='delete')deleteSelected();if(gameMode==='build'&&e.ctrlKey&&k==='z'){e.preventDefault();undoBuild();}if(gameMode==='build'&&e.ctrlKey&&k==='y'){e.preventDefault();redoBuild();}if(gameMode==='build'&&selected){if(k==='arrowleft')moveSelected(-1,0,0);if(k==='arrowright')moveSelected(1,0,0);if(k==='arrowup')moveSelected(0,0,-1);if(k==='arrowdown')moveSelected(0,0,1);if(k==='pageup')moveSelected(0,.5,0);if(k==='pagedown')moveSelected(0,-.5,0);}});window.addEventListener('keyup',e=>{const k=e.code==='Space'?'space':e.key.toLowerCase();keys[k]=false;});window.addEventListener('blur',()=>{for(const key of Object.keys(keys))keys[key]=false;steeringInput=0;});
+function driveUpdate(dt){if(!physicsRuntime)return;const step=1/60;physicsAccumulator=Math.min(physicsAccumulator+dt,.1);while(physicsAccumulator>=step){const __p0t0=performance.now();for(const vehicle of physicsRuntime.vehicles){updateWheelControls(vehicle,vehicle===physicsRuntime.vehicle);vehicle.controller.updateVehicle(step,RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);}physicsRuntime.world.step();for(const vehicle of physicsRuntime.vehicles)stabilizeVehicle(vehicle,step);phase0.physics.steps++;phase0.physics.stepTimeTotal+=performance.now()-__p0t0;physicsAccumulator-=step;}followDriveCamera(dt);}
+let last=performance.now(),lastWidth=0,lastHeight=0,lastPixelRatio=renderer.getPixelRatio();function resizeRenderer(){const container=document.getElementById('scene'),w=container.clientWidth,h=container.clientHeight,pixelRatio=Math.min(devicePixelRatio||1,2);if(w>0&&h>0&&(w!==lastWidth||h!==lastHeight||pixelRatio!==lastPixelRatio)){renderer.setPixelRatio(pixelRatio);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();lastWidth=w;lastHeight=h;lastPixelRatio=pixelRatio;refreshGhost();}}function animate(now){phase0RecordFrame();requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;if(gameMode==='build')controls.update();else driveUpdate(dt);updateFloorVisibility();resizeRenderer();updateVisualEffects(now);if(gameMode==='build'){if(sceneVisualDirty){renderer.shadowMap.needsUpdate=true;sceneVisualDirty=false;}}else if(now-lastShadowUpdate>=100){renderer.shadowMap.needsUpdate=true;lastShadowUpdate=now;}renderer.render(scene,camera);phase0CaptureRendererInfo();}window.addEventListener('resize',()=>{resizeRenderer();refreshGhost();});requestAnimationFrame(animate);
+</script></body></html>
